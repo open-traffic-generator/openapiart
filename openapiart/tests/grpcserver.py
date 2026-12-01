@@ -1,6 +1,10 @@
 import os
 import sys
 import grpc
+
+# grpc.server() imports grpc._server on first use; do it here on the main
+# thread so the two server threads started by conftest can't race on it
+from grpc import _server  # noqa: F401
 import json
 import base64
 import threading
