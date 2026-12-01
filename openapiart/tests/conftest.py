@@ -3,7 +3,10 @@ import sys
 import os
 import importlib
 import logging
+import socket
 import time
+import urllib.error
+import urllib.request
 import yaml
 from .utils import common as utl
 from .server import OpenApiServer
@@ -32,6 +35,36 @@ pytest.pb2_grpc_module = importlib.import_module(
 )
 pytest.grpc_server = grpc_server()
 pytest.secured_grpc_server = grpc_server(secure=True)
+
+
+def _wait_until_serving(port, http_path=None, timeout=30):
+    """Block until a test server started above is serving on port.
+
+    The servers start in background threads that import modules as they come
+    up; if pytest imports the test modules at the same time those imports can
+    race and fail collection (e.g. KeyError: 'openapiart.tests.test_auto').
+    """
+    deadline = time.time() + timeout
+    while True:
+        try:
+            if http_path is None:
+                socket.create_connection(("127.0.0.1", port), 1).close()
+            else:
+                url = "http://127.0.0.1:{}{}".format(port, http_path)
+                urllib.request.urlopen(url, timeout=1).close()
+            return
+        except urllib.error.HTTPError:
+            # any HTTP response means the server is up
+            return
+        except OSError:
+            if time.time() > deadline:
+                raise
+            time.sleep(0.1)
+
+
+_wait_until_serving(app.PORT, "/api/capabilities/version")
+_wait_until_serving(GRPC_PORT)
+_wait_until_serving(SECURE_GRPC_PORT)
 
 
 @pytest.fixture(scope="session")

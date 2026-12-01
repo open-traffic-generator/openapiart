@@ -1812,11 +1812,15 @@ class OpenApiArtGo(OpenApiArtPlugin):
                 description = field.setter_method_description
                 method = field.setter_method
                 if field.name == "Choice":
-                    description = field.setter_method_description.replace(
-                        "SetChoice", "setChoice"
+                    # word boundaries keep type names such as
+                    # RankSetChoiceEnum intact
+                    description = re.sub(
+                        r"\bSetChoice\b",
+                        "setChoice",
+                        field.setter_method_description,
                     )
-                    method = field.setter_method.replace(
-                        "SetChoice", "setChoice"
+                    method = re.sub(
+                        r"\bSetChoice\b", "setChoice", field.setter_method
                     )
                 interfaces.append(
                     "// {}".format(self._escaped_str(description))
@@ -3526,7 +3530,7 @@ class OpenApiArtGo(OpenApiArtPlugin):
 
             body = choice_code + "\n" + body
 
-        body = body.replace("SetChoice", "setChoice")
+        body = re.sub(r"\bSetChoice\b", "setChoice", body)
         self._write(
             """func (obj *{struct}) setDefault() {{
                 {body}

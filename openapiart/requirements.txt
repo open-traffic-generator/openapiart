@@ -1,6 +1,5 @@
 build
-jsonpath-ng<1.7 ; python_version < "3.10"
-jsonpath-ng ; python_version >= "3.10"
+jsonpath-ng
 typing
 setuptools
 wheel
