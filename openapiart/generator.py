@@ -1721,7 +1721,7 @@ class Generator:
                         )
                     properties.append(name)
                     property_param_string.append("%s=%s" % (name, val))
-                    property_type_string.append(type_string)
+                    property_type_string.append("Optional[%s]" % type_string)
         types = ",".join(property_type_string)
         return (", ".join(property_param_string), properties, types)
 
