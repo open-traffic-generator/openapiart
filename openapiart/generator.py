@@ -1183,11 +1183,11 @@ class Generator:
 
             if len(required) > 0:
                 self._write(
-                    1, "_REQUIRED = {} # type: tuple(str)".format(required)
+                    1, "_REQUIRED = {} # type: Tuple[str, ...]".format(required)
                 )
                 self._write()
             else:
-                self._write(1, "_REQUIRED= () # type: tuple(str)")
+                self._write(1, "_REQUIRED = () # type: Tuple[str, ...]")
                 self._write()
 
             if len(defaults) > 0:

@@ -19,7 +19,7 @@ import sanity_pb2_grpc as pb2_grpc
 import sanity_pb2 as pb2
 
 try:
-    from typing import Union, Dict, List, Any, Literal
+    from typing import Union, Dict, List, Any, Tuple, Literal
 except ImportError:
     from typing_extensions import Literal
 
@@ -725,7 +725,7 @@ class OpenApiObject(OpenApiBase, OpenApiValidator):
     __slots__ = ("__warnings__", "_properties", "_parent", "_choice")
     _DEFAULTS = {}
     _TYPES = {}
-    _REQUIRED = []
+    _REQUIRED = ()  # type: Tuple[str, ...]
     _STATUS = {}
 
     def __init__(self, parent=None, choice=None):
