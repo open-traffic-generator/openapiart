@@ -1466,7 +1466,7 @@ class Generator:
 
             # write container emulation methods __getitem__, __iter__, __next__
             self._write_openapilist_special_methods(
-                contained_class_name, yobject
+                contained_class_name, yobject, get_item_returns_choice
             )
 
             # write a factory method for the schema object in the list that returns the container
@@ -1509,11 +1509,12 @@ class Generator:
         return class_name
 
     def _write_openapilist_special_methods(
-        self, contained_class_name, schema_object
+        self, contained_class_name, schema_object, get_item_returns_choice
     ):
         get_item_class_names = [contained_class_name]
         if (
-            "properties" in schema_object
+            get_item_returns_choice is True
+            and "properties" in schema_object
             and "choice" in schema_object["properties"]
         ):
             for property in schema_object["properties"]:
@@ -1529,23 +1530,43 @@ class Generator:
                         if choice_class_name not in get_item_class_names:
                             get_item_class_names.append(choice_class_name)
         get_item_class_names.sort()
+        item_type = (
+            "Union[%s]" % ", ".join(get_item_class_names)
+            if len(get_item_class_names) > 1
+            else contained_class_name
+        )
+        iter_type = "%sIter" % contained_class_name
+        # __getitem__ accepts an ordinal, a name or a slice: an ordinal or a
+        # name yields an item and a slice yields a new iterator
+        for key_type, return_type in (
+            ("int", item_type),
+            ("str", item_type),
+            ("slice", iter_type),
+        ):
+            self._write()
+            self._write(1, "@overload")
+            self._write(1, "def __getitem__(self, key):")
+            self._write(2, "# type: (%s) -> %s" % (key_type, return_type))
+            self._write(2, "pass")
         self._write()
         self._write(1, "def __getitem__(self, key):")
         self._write(
-            2, "# type: (str) -> Union[%s]" % (", ".join(get_item_class_names))
+            2,
+            "# type: (Union[int, str, slice]) -> Union[%s, %s]"
+            % (", ".join(get_item_class_names), iter_type),
         )
         self._write(2, "return self._getitem(key)")
         self._write()
         self._write(1, "def __iter__(self):")
-        self._write(2, "# type: () -> %sIter" % contained_class_name)
+        self._write(2, "# type: () -> %s" % iter_type)
         self._write(2, "return self._iter()")
         self._write()
         self._write(1, "def __next__(self):")
-        self._write(2, "# type: () -> %s" % contained_class_name)
+        self._write(2, "# type: () -> %s" % item_type)
         self._write(2, "return self._next()")
         self._write()
         self._write(1, "def next(self):")
-        self._write(2, "# type: () -> %s" % contained_class_name)
+        self._write(2, "# type: () -> %s" % item_type)
         self._write(2, "return self._next()")
         self._write()
         self._write(1, "def _instanceOf(self, item):")

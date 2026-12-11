@@ -18,6 +18,8 @@ from google.protobuf import json_format
 import sanity_pb2_grpc as pb2_grpc
 import sanity_pb2 as pb2
 
+from typing import overload
+
 try:
     from typing import Union, Dict, List, Any, Tuple, Optional, Literal
 except ImportError:
