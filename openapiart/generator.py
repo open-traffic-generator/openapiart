@@ -1237,10 +1237,10 @@ class Generator:
                         self._write(2, "%s: '%s'," % (name, value))
                     else:
                         self._write(2, "'%s': '%s'," % (name, value))
-                self._write(1, "} # type: Dict[str, Union(type)]")
+                self._write(1, "} # type: Dict[str, str]")
                 self._write()
             else:
-                self._write(1, "_STATUS= {} # type: Dict[str, Union(type)]")
+                self._write(1, "_STATUS = {} # type: Dict[str, str]")
                 self._write()
 
             # write def __init__(self)

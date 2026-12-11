@@ -726,7 +726,7 @@ class OpenApiObject(OpenApiBase, OpenApiValidator):
     _DEFAULTS = {}  # type: Dict[str, object]
     _TYPES = {}
     _REQUIRED = ()  # type: Tuple[str, ...]
-    _STATUS = {}
+    _STATUS = {}  # type: Dict[str, str]
 
     def __init__(self, parent=None, choice=None):
         super(OpenApiObject, self).__init__()
