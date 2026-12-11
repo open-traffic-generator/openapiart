@@ -1171,12 +1171,12 @@ class Generator:
                             continue
                         self._write(3, "'%s': %s," % (n, v))
                     self._write(2, "},")
-                self._write(1, "} # type: Dict[str, str]")
+                self._write(1, "} # type: Dict[str, Dict[str, Any]]")
                 self._write()
             else:
                 # TODO: provide empty types as workaround because deserializer
                 # in common.py currently expects it
-                self._write(1, "_TYPES = {} # type: Dict[str, str]")
+                self._write(1, "_TYPES = {} # type: Dict[str, Dict[str, Any]]")
                 self._write()
 
             required, defaults = self._get_required_and_defaults(schema_object)
