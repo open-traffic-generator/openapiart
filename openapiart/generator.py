@@ -1197,10 +1197,10 @@ class Generator:
                         self._write(2, "'%s': %s," % (name, value))
                     else:
                         self._write(2, "'%s': '%s'," % (name, value))
-                self._write(1, "} # type: Dict[str, Union(type)]")
+                self._write(1, "} # type: Dict[str, object]")
                 self._write()
             else:
-                self._write(1, "_DEFAULTS= {} # type: Dict[str, Union(type)]")
+                self._write(1, "_DEFAULTS = {} # type: Dict[str, object]")
                 self._write()
 
             # write constants

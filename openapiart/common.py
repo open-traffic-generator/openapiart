@@ -723,7 +723,7 @@ class OpenApiObject(OpenApiBase, OpenApiValidator):
     """
 
     __slots__ = ("__warnings__", "_properties", "_parent", "_choice")
-    _DEFAULTS = {}
+    _DEFAULTS = {}  # type: Dict[str, object]
     _TYPES = {}
     _REQUIRED = ()  # type: Tuple[str, ...]
     _STATUS = {}
