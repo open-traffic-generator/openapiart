@@ -18,8 +18,9 @@ from google.protobuf import json_format
 import sanity_pb2_grpc as pb2_grpc
 import sanity_pb2 as pb2
 
+from typing import Union, Dict, List, Any, Tuple, Optional, overload
 try:
-    from typing import Union, Dict, List, Any, Literal
+    from typing import Literal
 except ImportError:
     from typing_extensions import Literal
 
@@ -723,10 +724,10 @@ class OpenApiObject(OpenApiBase, OpenApiValidator):
     """
 
     __slots__ = ("__warnings__", "_properties", "_parent", "_choice")
-    _DEFAULTS = {}
-    _TYPES = {}
-    _REQUIRED = []
-    _STATUS = {}
+    _DEFAULTS = {}  # type: Dict[str, object]
+    _TYPES = {}  # type: Dict[str, Dict[str, Any]]
+    _REQUIRED = ()  # type: Tuple[str, ...]
+    _STATUS = {}  # type: Dict[str, str]
 
     def __init__(self, parent=None, choice=None):
         super(OpenApiObject, self).__init__()

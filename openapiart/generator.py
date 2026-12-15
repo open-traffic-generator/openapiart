@@ -1167,23 +1167,23 @@ class Generator:
                             continue
                         self._write(3, "'%s': %s," % (n, v))
                     self._write(2, "},")
-                self._write(1, "} # type: Dict[str, str]")
+                self._write(1, "} # type: Dict[str, Dict[str, Any]]")
                 self._write()
             else:
                 # TODO: provide empty types as workaround because deserializer
                 # in common.py currently expects it
-                self._write(1, "_TYPES = {} # type: Dict[str, str]")
+                self._write(1, "_TYPES = {} # type: Dict[str, Dict[str, Any]]")
                 self._write()
 
             required, defaults = self._get_required_and_defaults(schema_object)
 
             if len(required) > 0:
                 self._write(
-                    1, "_REQUIRED = {} # type: tuple(str)".format(required)
+                    1, "_REQUIRED = {} # type: Tuple[str, ...]".format(required)
                 )
                 self._write()
             else:
-                self._write(1, "_REQUIRED= () # type: tuple(str)")
+                self._write(1, "_REQUIRED = () # type: Tuple[str, ...]")
                 self._write()
 
             if len(defaults) > 0:
@@ -1193,10 +1193,10 @@ class Generator:
                         self._write(2, "'%s': %s," % (name, value))
                     else:
                         self._write(2, "'%s': '%s'," % (name, value))
-                self._write(1, "} # type: Dict[str, Union(type)]")
+                self._write(1, "} # type: Dict[str, object]")
                 self._write()
             else:
-                self._write(1, "_DEFAULTS= {} # type: Dict[str, Union(type)]")
+                self._write(1, "_DEFAULTS = {} # type: Dict[str, object]")
                 self._write()
 
             # write constants
@@ -1233,10 +1233,10 @@ class Generator:
                         self._write(2, "%s: '%s'," % (name, value))
                     else:
                         self._write(2, "'%s': '%s'," % (name, value))
-                self._write(1, "} # type: Dict[str, Union(type)]")
+                self._write(1, "} # type: Dict[str, str]")
                 self._write()
             else:
-                self._write(1, "_STATUS= {} # type: Dict[str, Union(type)]")
+                self._write(1, "_STATUS = {} # type: Dict[str, str]")
                 self._write()
 
             # write def __init__(self)
@@ -1462,7 +1462,7 @@ class Generator:
 
             # write container emulation methods __getitem__, __iter__, __next__
             self._write_openapilist_special_methods(
-                contained_class_name, yobject
+                contained_class_name, yobject, get_item_returns_choice
             )
 
             # write a factory method for the schema object in the list that returns the container
@@ -1505,11 +1505,12 @@ class Generator:
         return class_name
 
     def _write_openapilist_special_methods(
-        self, contained_class_name, schema_object
+        self, contained_class_name, schema_object, get_item_returns_choice
     ):
         get_item_class_names = [contained_class_name]
         if (
-            "properties" in schema_object
+            get_item_returns_choice is True
+            and "properties" in schema_object
             and "choice" in schema_object["properties"]
         ):
             for property in schema_object["properties"]:
@@ -1525,23 +1526,43 @@ class Generator:
                         if choice_class_name not in get_item_class_names:
                             get_item_class_names.append(choice_class_name)
         get_item_class_names.sort()
+        item_type = (
+            "Union[%s]" % ", ".join(get_item_class_names)
+            if len(get_item_class_names) > 1
+            else contained_class_name
+        )
+        iter_type = "%sIter" % contained_class_name
+        # __getitem__ accepts an ordinal, a name or a slice: an ordinal or a
+        # name yields an item and a slice yields a new iterator
+        for key_type, return_type in (
+            ("int", item_type),
+            ("str", item_type),
+            ("slice", iter_type),
+        ):
+            self._write()
+            self._write(1, "@overload")
+            self._write(1, "def __getitem__(self, key):")
+            self._write(2, "# type: (%s) -> %s" % (key_type, return_type))
+            self._write(2, "pass")
         self._write()
         self._write(1, "def __getitem__(self, key):")
         self._write(
-            2, "# type: (str) -> Union[%s]" % (", ".join(get_item_class_names))
+            2,
+            "# type: (Union[int, str, slice]) -> Union[%s, %s]"
+            % (", ".join(get_item_class_names), iter_type),
         )
         self._write(2, "return self._getitem(key)")
         self._write()
         self._write(1, "def __iter__(self):")
-        self._write(2, "# type: () -> %sIter" % contained_class_name)
+        self._write(2, "# type: () -> %s" % iter_type)
         self._write(2, "return self._iter()")
         self._write()
         self._write(1, "def __next__(self):")
-        self._write(2, "# type: () -> %s" % contained_class_name)
+        self._write(2, "# type: () -> %s" % item_type)
         self._write(2, "return self._next()")
         self._write()
         self._write(1, "def next(self):")
-        self._write(2, "# type: () -> %s" % contained_class_name)
+        self._write(2, "# type: () -> %s" % item_type)
         self._write(2, "return self._next()")
         self._write()
         self._write(1, "def _instanceOf(self, item):")
@@ -1717,7 +1738,7 @@ class Generator:
                         )
                     properties.append(name)
                     property_param_string.append("%s=%s" % (name, val))
-                    property_type_string.append(type_string)
+                    property_type_string.append("Optional[%s]" % type_string)
         types = ",".join(property_type_string)
         return (", ".join(property_param_string), properties, types)
 
@@ -1735,15 +1756,29 @@ class Generator:
                 type_name = class_name
         else:
             type_name = restriction
+        required, defaults = self._get_required_and_defaults(schema_object)
+        # A scalar/list property is None until set unless it has a default.
+        # By convention a required property is not typed Optional, even though,
+        # when building a config, it can be None until set. This is a necessary
+        # compromise in order not to disrupt the use case for reading a snappi
+        # config or metric, where we expect required fields to never be None
+        # because they will have been validated by the server.
+        getter_type = type_name
+        if (
+            len(ref) == 0
+            and name not in required
+            and name not in [default[0] for default in defaults]
+        ):
+            getter_type = "Optional[%s]" % type_name
         self._write()
         self._write(1, "@property")
         self._write(1, "def %s(self):" % name)
-        self._write(2, "# type: () -> %s" % (type_name))
+        self._write(2, "# type: () -> %s" % (getter_type))
         self._write(2, '"""%s getter' % (name))
         self._write()
         self._write(2, self._get_description(property))
         self._write()
-        self._write(2, "Returns: %s" % type_name)
+        self._write(2, "Returns: %s" % getter_type)
         self._write(2, '"""')
         if (
             len(self._get_parser("$..'type'").find(property)) > 0
@@ -1759,9 +1794,14 @@ class Generator:
             self._write()
             self._write(2, self._get_description(property))
             self._write()
-            self._write(2, "value: %s" % restriction)
+            # setting None unsets the property (restoring its default), which
+            # is only rejected for required properties
+            self._write(
+                2,
+                "value: %s"
+                % (restriction if name in required else "Optional[%s]" % restriction),
+            )
             self._write(2, '"""')
-            required, defaults = self._get_required_and_defaults(schema_object)
             if len(required) > 0:
                 if name in required:
                     self._write(2, "if value is None:")
