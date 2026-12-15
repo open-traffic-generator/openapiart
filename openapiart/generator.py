@@ -226,10 +226,6 @@ class Generator:
                 self._write(
                     0, "from .%s import %s" % (self._output_file, factory_name)
                 )
-        # PEP 561 marker so type checkers use the inline type comments of the
-        # installed package; packaging must include it as package data.
-        with open(os.path.join(self._output_dir, "py.typed"), "w"):
-            pass
 
     def _find(self, path, schema_object):
         finds = self._get_parser(path).find(schema_object)
